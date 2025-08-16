@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MGC Pricing — Vanilla JS (v3)</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <!-- Export libs -->
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+</head>
+<body>
+<div id="export-root">
+  <header class="topbar">
+    <div class="container row between vcenter">
+      <div class="row vcenter gap">
+        <h1 class="app-title">MGC Pricing — Vanilla JS</h1>
+        <span class="tiny muted">Autosaves every second • v3</span>
+      </div>
+      <div class="row gap">
+        <button id="open-setup" class="btn primary">Formula Setup</button>
+        <button id="export-png" class="btn">Export PNG</button>
+        <button id="export-pdf" class="btn">Export PDF</button>
+        <button id="clear-storage" class="btn danger">Clear</button>
+        <div class="save-indicator" id="save-indicator">Not saved</div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container stack">
+    <!-- Project Name -->
+    <section class="card">
+      <h2>Project / Site Name</h2>
+      <label class="field">
+        <span>Name</span>
+        <div class="input-wrap">
+          <input class="input" placeholder="Enter project name" data-model="projectName" />
+          <div class="hint tiny muted" data-hint-for="projectName"></div>
+        </div>
+      </label>
+      <div class="tiny muted">Comment: Used for export filenames.</div>
+    </section>
+
+    <section class="grid-3">
+      <!-- Unit Prices -->
+      <div class="card">
+        <h3>Material Unit Prices (Rs.)</h3>
+        <div class="tiny muted">Comment: Defaults are logical placeholders — adjust to your supplier.</div>
+
+        <label class="field"><span>Gypsum Board (each)</span>
+          <div class="input-wrap">
+            <input class="input right" type="number" step="any" data-model="unitPrices.gypsumBoard">
+            <div class="hint tiny muted" data-hint-for="unitPrices.gypsumBoard"></div>
+          </div>
+        </label>
+        <label class="field"><span>GI Channel (piece)</span>
+          <div class="input-wrap">
+            <input class="input right" type="number" step="any" data-model="unitPrices.giChannel">
+            <div class="hint tiny muted" data-hint-for="unitPrices.giChannel"></div>
+          </div>
+        </label>
+        <label class="field"><span>Putty Pack</span>
+          <div class="input-wrap">
+            <input class="input right" type="number" step="any" data-model="unitPrices.puttyPack">
+            <div class="hint tiny muted" data-hint-for="unitPrices.puttyPack"></div>
+          </div>
+        </label>
+        <label class="field"><span>Wall Filler (20L)</span>
+          <div class="input-wrap">
+            <input class="input right" type="number" step="any" data-model="unitPrices.wallFiller20L">
+            <div class="hint tiny muted" data-hint-for="unitPrices.wallFiller20L"></div>
+          </div>
+        </label>
+        <label class="field"><span>Gypsum Screws (1000 pcs)</span>
+          <div class="input-wrap">
+            <input class="input right" type="number" step="any" data-model="unitPrices.gypsumScrews1000">
+            <div class="hint tiny muted" data-hint-for="unitPrices.gypsumScrews1000"></div>
+          </div>
+        </label>
+        <label class="field"><span>Hilty Screw (piece)</span>
+          <div class="input-wrap">
+            <input class="input right" type="number" step="any" data-model="unitPrices.hiltyScrew">
+            <div class="hint tiny muted" data-hint-for="unitPrices.hiltyScrew"></div>
+          </div>
+        </label>
+        <label class="field"><span>Wall Plug (piece)</span>
+          <div class="input-wrap">
+            <input class="input right" type="number" step="any" data-model="unitPrices.wallPlug">
+            <div class="hint tiny muted" data-hint-for="unitPrices.wallPlug"></div>
+          </div>
+        </label>
+        <label class="field"><span>Rivet Screws (boxes)</span>
+          <div class="input-wrap">
+            <input class="input right" type="number" step="any" data-model="unitPrices.rivetScrewBox">
+            <div class="hint tiny muted" data-hint-for="unitPrices.rivetScrewBox"></div>
+          </div>
+        </label>
+        <label class="field"><span>L Channel</span>
+          <div class="input-wrap">
+            <input class="input right" type="number" step="any" data-model="unitPrices.lChannel">
+            <div class="hint tiny muted" data-hint-for="unitPrices.lChannel"></div>
+          </div>
+        </label>
+      </div>
+
+      <!-- Derived Multipliers -->
+      <div class="card">
+        <h3>Derived Base Multipliers</h3>
+        <div class="tiny muted">Comment: Base ≈ per-SqFt (before waste/rounding).</div>
+        <label class="field">
+          <span>Preview Type</span>
+          <select class="input" data-model="ui.previewType">
+            <option value="slabCeiling">Gypsum Ceiling — Slab</option>
+            <option value="heightRoofCeiling">Gypsum Ceiling — Height Roof</option>
+            <option value="partitionSingle">Gypsum Partition — Single</option>
+            <option value="partitionDouble">Gypsum Partition — Double</option>
+          </select>
+        </label>
+        <div class="kv"><span>GI Channel</span><b id="d_giChannel">0</b></div>
+        <div class="kv"><span>Putty Pack</span><b id="d_puttyPack">0</b></div>
+        <div class="kv"><span>Wall Filler 20L</span><b id="d_wallFiller20L">0</b></div>
+        <div class="kv"><span>Gypsum Screws (1000)</span><b id="d_gypsumScrews1000">0</b></div>
+        <div class="kv"><span>Hilty Screw</span><b id="d_hiltyScrew">0</b></div>
+        <div class="kv"><span>Wall Plug</span><b id="d_wallPlug">0</b></div>
+        <div class="kv"><span>Rivet Screws (boxes)</span><b id="d_rivetScrewBox">0</b></div>
+        <div class="kv"><span>L Channel</span><b id="d_lChannel">0</b></div>
+      </div>
+
+      <!-- Expenses / Profit / Tax -->
+      <div class="stack gap">
+        <div class="card">
+          <h3>Project Expenses & Profit (Rs.)</h3>
+          <div class="tiny muted">Comment: If Auto is enabled in Setup, Trips/Days are locked and computed.</div>
+          <div class="grid-2">
+            <label class="field"><span>Company Transport (per trip)</span>
+              <div class="input-wrap">
+                <input class="input right" type="number" step="any" data-model="project.transportPerTrip">
+                <div class="hint tiny muted" data-hint-for="project.transportPerTrip"></div>
+              </div>
+            </label>
+            <label class="field"><span id="trips-label">Trips (manual)</span>
+              <div class="input-wrap">
+                <input class="input right" type="number" step="any" data-model="project.transportTrips" id="trips-input">
+                <div class="hint tiny muted" data-hint-for="project.transportTrips"></div>
+              </div>
+            </label>
+            <label class="field"><span>Daily Expenses</span>
+              <div class="input-wrap">
+                <input class="input right" type="number" step="any" data-model="project.dailyExpenses">
+                <div class="hint tiny muted" data-hint-for="project.dailyExpenses"></div>
+              </div>
+            </label>
+            <label class="field"><span id="days-label">Days (manual)</span>
+              <div class="input-wrap">
+                <input class="input right" type="number" step="any" data-model="project.days" id="days-input">
+                <div class="hint tiny muted" data-hint-for="project.days"></div>
+              </div>
+            </label>
+            <label class="field"><span>Other Costs (Lump Sum)</span>
+              <div class="input-wrap">
+                <input class="input right" type="number" step="any" data-model="project.otherCosts">
+                <div class="hint tiny muted" data-hint-for="project.otherCosts"></div>
+              </div>
+            </label>
+            <label class="field"><span>Profit Margin %</span>
+              <div class="input-wrap">
+                <input class="input right" type="number" step="any" data-model="project.profitMarginPct">
+                <div class="hint tiny muted" data-hint-for="project.profitMarginPct"></div>
+              </div>
+            </label>
+          </div>
+          <div class="grid-2">
+            <label class="field"><span>Tax %</span>
+              <div class="input-wrap">
+                <input class="input right" type="number" step="any" data-model="tax.taxPct">
+                <div class="hint tiny muted" data-hint-for="tax.taxPct"></div>
+              </div>
+            </label>
+            <label class="field">
+              <span>Tax Apply On</span>
+              <select class="input" data-model="tax.applyOn">
+                <option value="subtotal">Subtotal (before profit)</option>
+                <option value="grandBeforeTax">Grand Total (before tax)</option>
+              </select>
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Areas -->
+    <section class="card">
+      <div class="row between vcenter">
+        <h2>Area / Item Input</h2>
+        <button id="add-area" class="btn primary">+ Add Another Area</button>
+      </div>
+      <div class="tiny muted">Comment: Hidden calc line shows what the engine is doing (boards & key materials).</div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th class="sticky-col">Area</th>
+              <th>Work Type</th>
+              <th>Team</th>
+              <th>Notes</th>
+              <th class="right">SqFt</th>
+              <th class="right">Perimeter (ft)</th>
+              <th class="right">Item Count</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="areas-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Output & Summary -->
+    <section class="stack">
+      <div class="card">
+        <h2>Output & Summary</h2>
+        <div class="grid-3 kpis">
+          <div class="kpi"><span>Total SqFt</span><b id="k_total_sqft">0</b></div>
+          <div class="kpi"><span>Boards (with waste)</span><b id="k_boards">0</b></div>
+          <div class="kpi"><span>Material Cost</span><b id="k_material_cost">0</b></div>
+          <div class="kpi"><span>Labour Cost</span><b id="k_labour_cost">0</b></div>
+          <div class="kpi"><span>Transport & Daily</span><b id="k_trans_daily">0</b></div>
+          <div class="kpi"><span>Other Costs</span><b id="k_other_costs">0</b></div>
+          <div class="kpi"><span>Subtotal</span><b id="k_subtotal">0</b></div>
+          <div class="kpi"><span>Profit</span><b id="k_profit">0</b></div>
+          <div class="kpi"><span>Tax</span><b id="k_tax">0</b></div>
+          <div class="kpi"><span>Grand Total</span><b id="k_grand">0</b></div>
+        </div>
+        <div class="tiny muted">Comment: Subtotal = materials + labour + transport + daily + other.</div>
+      </div>
+
+      <div class="card">
+        <h3>Cost Components by Area</h3>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th class="sticky-col">Area</th>
+                <th>Type</th>
+                <th>Team</th>
+                <th>Notes</th>
+                <th class="right">SqFt</th>
+                <th class="right">Boards</th>
+                <th class="right">Materials (Rs.)</th>
+                <th class="right">Labour (Rs.)</th>
+                <th class="right">Total (Rs.)</th>
+              </tr>
+            </thead>
+            <tbody id="area-breakdown-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Material Purchase List Summary</h3>
+        <div class="tiny muted">Comment: Waste %, rounding, pack sizes applied per area then summed.</div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th class="sticky-col">Material</th>
+                <th class="right">Qty</th>
+                <th class="right">Unit Price (Rs.)</th>
+                <th class="right">Total (Rs.)</th>
+              </tr>
+            </thead>
+            <tbody id="purchase-list-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+  <!-- Formula Setup Modal -->
+  <div id="setup-modal" class="modal hidden">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card">
+      <div class="row between vcenter">
+        <h2>Formula Setup</h2>
+        <button class="btn" data-close>Close</button>
+      </div>
+
+      <div class="grid-3">
+        <div class="card soft">
+          <h3>Board / Sheet</h3>
+          <div class="tiny muted">Comment: Global board coverage, waste and rounding.</div>
+          <label class="field"><span>SqFt per Board</span>
+            <div class="input-wrap">
+              <input class="input right" type="number" step="any" data-model="board.sqftPerBoard">
+              <div class="hint tiny muted" data-hint-for="board.sqftPerBoard"></div>
+            </div>
+          </label>
+          <label class="field"><span>Board Waste %</span>
+            <div class="input-wrap">
+              <input class="input right" type="number" step="any" data-model="board.wastePct">
+              <div class="hint tiny muted" data-hint-for="board.wastePct"></div>
+            </div>
+          </label>
+          <label class="field">
+            <span>Board Rounding</span>
+            <select class="input" data-model="board.rounding">
+              <option value="none">None</option>
+              <option value="ceil">Round Up (integer boards)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="card soft">
+          <h3>Transport & Productivity</h3>
+          <div class="tiny muted">Tip: Auto locks Trips/Days inputs and calculates from your rules.</div>
+          <label class="checkbox">
+            <input type="checkbox" data-model="transportCfg.autoTrips"> Auto-calc Transport Trips
+          </label>
+          <label class="field"><span>Capacity (boards per trip)</span>
+            <div class="input-wrap">
+              <input class="input right" type="number" step="any" data-model="transportCfg.capacityBoardsPerTrip">
+              <div class="hint tiny muted" data-hint-for="transportCfg.capacityBoardsPerTrip"></div>
+            </div>
+          </label>
+          <div class="spacer"></div>
+          <label class="checkbox">
+            <input type="checkbox" data-model="productivity.autoDays"> Auto-calc Days
+          </label>
+          <label class="field"><span>SqFt per Team per Day</span>
+            <div class="input-wrap">
+              <input class="input right" type="number" step="any" data-model="productivity.sqftPerTeamPerDay">
+              <div class="hint tiny muted" data-hint-for="productivity.sqftPerTeamPerDay"></div>
+            </div>
+          </label>
+          <label class="field"><span># Gypsum Teams</span>
+            <div class="input-wrap">
+              <input class="input right" type="number" step="any" data-model="productivity.numGypsumTeams">
+              <div class="hint tiny muted" data-hint-for="productivity.numGypsumTeams"></div>
+            </div>
+          </label>
+          <label class="field"><span># Putty/Paint Teams</span>
+            <div class="input-wrap">
+              <input class="input right" type="number" step="any" data-model="productivity.numPuttyTeams">
+              <div class="hint tiny muted" data-hint-for="productivity.numPuttyTeams"></div>
+            </div>
+          </label>
+        </div>
+
+        <div class="card soft">
+          <h3>Theme / Colour Palette</h3>
+          <div class="tiny muted">Comment: Paste your planner palette here to apply instantly.</div>
+          <label class="field"><span>Primary</span><input class="input" type="text" data-model="theme.primary"></label>
+          <label class="field"><span>Background</span><input class="input" type="text" data-model="theme.bg"></label>
+          <label class="field"><span>Card</span><input class="input" type="text" data-model="theme.card"></label>
+          <label class="field"><span>Text</span><input class="input" type="text" data-model="theme.text"></label>
+          <label class="field"><span>Muted</span><input class="input" type="text" data-model="theme.muted"></label>
+          <label class="field"><span>Border</span><input class="input" type="text" data-model="theme.border"></label>
+        </div>
+      </div>
+
+      <div class="card soft">
+        <h3>Work Types — Formulas & Labour</h3>
+        <div class="tiny muted">Comment: Basis = what the coeff multiplies (SqFt / Board / Perimeter Ft / Area).</div>
+        <div id="worktype-editors"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
